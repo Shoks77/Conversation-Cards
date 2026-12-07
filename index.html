@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversation Cards</title>
+<meta name="claude:search" content="A flashcard deck of English conversation questions with Japanese translations, sorted into 22 topic categories. Tap a card to flip between the English question and its Japanese version, swipe or use arrows to move, shuffle, star cards and hear the English read aloud. Each card is styled like a rocket: a white painted fuselage with a launch-orange stripe and large stencil numerals on the front, a starry flight-deck panel on the back, all floating over a starfield with Earth's blue horizon glowing below. Similar to a Quizlet study set with a space theme.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful mission-control study tool
+   IDEA: each card is a rocket stage: painted fuselage on the front, flight-deck panel on the back
+   PICTURE: the card over a starfield, Earth's blue limb glowing at the bottom, a rocket climbing the progress bar
+   COLOUR and TYPE: deep space, hull white, launch orange, atmosphere blue; Archivo extended + Noto Sans JP
+   LAYOUT: modest title, controls, card, altitude bar, navigation; one column, max 720px */
+:root{color-scheme:dark;--space:#04060d;--panel:rgba(14,20,38,.78);--ink:#eef1f7;--mute:#8d96ab;--line:rgba(255,255,255,.14);--flame:#ff5a1f;--hull:#f6f5f1;--hink:#0b0d12;--sky:#4d9bff;--pad:clamp(20px,5vw,36px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--space)}
+body{margin:0;min-height:100vh;padding-bottom:84px;background:transparent;color:var(--ink);font:16px/1.55 Archivo,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-2;display:block;pointer-events:none}
+.earth{--e:max(240vw,1500px);position:fixed;left:50%;bottom:calc(56px - var(--e));width:var(--e);height:var(--e);transform:translateX(-50%);border-radius:50%;z-index:-1;pointer-events:none;background:radial-gradient(circle at 50% 0,#10224a 0,#07101f 6%,#04070f 30%);box-shadow:0 0 0 1px rgba(140,195,255,.55),0 -4px 24px rgba(77,155,255,.6),0 -30px 120px rgba(77,155,255,.28),inset 0 12px 36px rgba(110,180,255,.4)}
+.jp,[lang=ja]{font-family:"Noto Sans JP",system-ui,sans-serif}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:720px;margin:0 auto}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,.card:focus-visible{outline:3px solid var(--flame);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="earth" aria-hidden="true"></div>
+
+<style>
+.top{padding-bottom:8px}
+.top h1{margin:0;font-weight:800;font-stretch:125%;font-size:clamp(28px,7vw,50px);line-height:1.05;letter-spacing:-.01em;text-wrap:balance}
+.top p{margin:8px 0 0;color:var(--mute);font-size:15px}
+</style>
+<header class="band top"><div class="wrap">
+  <h1>Conversation Cards</h1>
+  <p>Tap to flip, swipe to move — 英語の質問と日本語訳</p>
+</div></header>
+
+<style>
+.deck{padding-top:12px}
+.bar{display:grid;gap:10px}
+.sel{position:relative;display:block}
+.sel select{width:100%;height:48px;appearance:none;-webkit-appearance:none;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:600 16px Archivo,"Noto Sans JP",sans-serif;padding:0 44px 0 14px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sel select option{background:#0e1426;color:var(--ink)}
+.sel::after{content:"";position:absolute;right:18px;top:50%;margin-top:-3px;border:6px solid transparent;border-top:7px solid var(--ink);pointer-events:none}
+.tg{display:flex;flex-wrap:wrap;gap:8px}
+.tg button,.acts button{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-weight:600;font-size:15px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tg button[aria-pressed=true]{background:var(--flame);border-color:var(--flame);color:#fff}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+<main class="band deck"><div class="wrap">
+  <div class="bar">
+    <label class="sel"><span class="vh">Category</span><select id="cat"></select></label>
+    <div class="tg">
+      <button id="shuf" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Shuffle</button>
+      <button id="only" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>Starred only</button>
+      <button id="dir" aria-pressed="false">日本語 → English</button>
+    </div>
+  </div>
+
+<style>
+.stage{margin-top:20px;position:relative}
+.card{position:relative;height:clamp(390px,60vh,520px);perspective:1400px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;transition:transform .25s ease}
+.inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.card.flipped .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;padding:var(--pad);display:flex;flex-direction:column;overflow:hidden;border-radius:20px}
+.front{color:var(--hink);background:linear-gradient(90deg,rgba(0,0,0,.2),rgba(0,0,0,0) 16%,rgba(255,255,255,.5) 38%,rgba(0,0,0,0) 62%,rgba(0,0,0,.22)),var(--hull);box-shadow:0 34px 60px -30px #000,inset 0 0 0 1px rgba(255,255,255,.7)}
+.front::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,transparent 0 131px,rgba(11,13,18,.07) 131px 132px)}
+.stripe{margin:16px calc(-1 * var(--pad)) 0;height:12px;background:var(--flame);box-shadow:0 6px 0 var(--hink)}
+.back{color:var(--ink);transform:rotateY(180deg);border:1px solid rgba(130,180,255,.28);box-shadow:inset 0 6px 0 var(--flame),0 34px 60px -30px #000;background:radial-gradient(1.2px 1.2px at 12% 22%,#fff,transparent),radial-gradient(1px 1px at 78% 14%,#cfe0ff,transparent),radial-gradient(1px 1px at 64% 58%,#fff,transparent),radial-gradient(1.4px 1.4px at 88% 76%,#fff,transparent),radial-gradient(1px 1px at 30% 84%,#cfe0ff,transparent),radial-gradient(1px 1px at 46% 36%,rgba(255,255,255,.7),transparent),radial-gradient(120% 70% at 50% 120%,rgba(77,155,255,.28),transparent 60%),linear-gradient(180deg,#111a36,#0a0f20)}
+.num{font-weight:800;font-stretch:125%;font-size:clamp(56px,16vw,96px);line-height:.88;color:var(--hink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.lab{font-size:13px;font-weight:600;margin-top:16px;color:#5d6373}
+.back .lab{color:var(--mute);margin-top:6px}
+.q{margin:auto 0 0;font-weight:700;font-size:clamp(24px,6.4vw,36px);line-height:1.16;text-wrap:balance}
+.q.jp{font-size:clamp(22px,5.8vw,32px);line-height:1.4}
+.hint{margin-top:18px;font-size:13px;color:#7b8190}
+.sm{margin:14px 0 0;font-size:15px;line-height:1.4;color:var(--mute)}
+.a{margin:auto 0;padding:14px 0;font-weight:700;font-size:clamp(22px,5.8vw,32px);line-height:1.4;text-wrap:balance}
+.a:not(.jp){font-size:clamp(24px,6.4vw,36px);line-height:1.16}
+.fu{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:1px;font-size:15px;line-height:1.35}
+.fu span{font-size:13px;font-weight:700;color:var(--flame)}
+.fu i{font-style:normal;color:var(--mute);font-size:14px}
+.empty{height:clamp(390px,60vh,520px);display:grid;place-items:center;text-align:center;border:1px dashed var(--line);border-radius:20px;background:var(--panel);color:var(--mute);padding:24px}
+</style>
+  <div class="stage">
+    <div class="card" id="card" tabindex="0" role="button" aria-label="Show answer">
+      <div class="inner">
+        <div class="face front">
+          <div class="num" id="num">001</div>
+          <div class="stripe" aria-hidden="true"></div>
+          <div class="lab" id="fcat"></div>
+          <p class="q" id="fq"></p>
+          <div class="hint">Tap to flip</div>
+        </div>
+        <div class="face back">
+          <div class="lab" id="bcat"></div>
+          <p class="sm" id="bsm"></p>
+          <p class="a jp" id="ba"></p>
+          <div class="fu" id="fu"><span>Follow-up</span><b id="fuen"></b><i id="fuja" lang="ja"></i></div>
+        </div>
+      </div>
+    </div>
+    <div class="empty" id="empty" hidden><p>No starred cards here yet.<br><span lang="ja">カードの ☆ をタップすると、ここに集まります。</span></p></div>
+  </div>
+
+<style>
+.alt{position:relative;height:24px;margin:22px 20px 0}
+.trk{position:absolute;left:0;right:0;top:10px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.trk i{display:block;height:100%;width:0;background:linear-gradient(90deg,rgba(255,90,31,0),var(--flame) 75%,#ffd2a8);transition:width .35s cubic-bezier(.2,.7,.2,1)}
+.rk{position:absolute;top:2px;left:0;width:40px;height:20px;transform:translateX(-50%);transition:left .35s cubic-bezier(.2,.7,.2,1);filter:drop-shadow(0 0 6px rgba(255,90,31,.55))}
+.nav{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;align-items:center;gap:12px;margin-top:14px}
+.nav button{width:56px;height:56px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--hull);color:var(--hink);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),0 10px 24px -12px #000}
+.nav button:disabled,.acts button:disabled{opacity:.35;cursor:default}
+#count{text-align:center;font-weight:800;font-stretch:125%;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{flex:1;height:48px}
+#star[aria-pressed=true]{border-color:var(--flame)}
+#star[aria-pressed=true] svg{fill:var(--flame);stroke:var(--flame)}
+.keys{margin-top:18px;font-size:13px;color:var(--mute)}
+@media(max-width:600px){.keys{display:none}}
+</style>
+  <div class="alt" aria-hidden="true">
+    <div class="trk"><i id="pbar"></i></div>
+    <svg class="rk" id="rk" viewBox="0 0 40 20"><path d="M1 10 9 6.5 7 10l2 3.5z" fill="#ffb37a"/><path d="M4 10 10 7.5 9 10l1 2.5z" fill="#ff5a1f"/><path d="M13 6 9 1.5h6L19 6zM13 14l-4 4.5h6L19 14z" fill="#ff5a1f"/><path d="M9 6h19q8 0 11 4-3 4-11 4H9z" fill="#f6f5f1"/><rect x="18" y="6" width="2.4" height="8" fill="#0b0d12"/><circle cx="29" cy="10" r="2.3" fill="#4d9bff" stroke="#0b0d12" stroke-width=".8"/></svg>
+  </div>
+  <div class="nav">
+    <button id="prev" aria-label="Previous card"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+    <span id="count">1 / 1</span>
+    <button id="next" aria-label="Next card"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+  <div class="acts">
+    <button id="star" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>Star</button>
+    <button id="say"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>Listen</button>
+  </div>
+  <p class="keys">Keyboard: ← → to move, Space to flip, S to star</p>
+</div></main>
+
+<script>
+{
+const S=[
+["Daily Life","日常生活",`
+How have you been lately?|最近どうしてた？
+What did you do yesterday?|昨日は何をした？
+What was the highlight of your week?|今週いちばん良かったことは？
+What does your typical day look like?|普段の一日はどんな感じ？
+What’s your morning routine like?|朝のルーティンはどんな感じ？
+What are you looking forward to this week?|今週楽しみにしていることは？
+What do you usually do before going to bed?|寝る前はいつも何をしてる？
+Are you a morning person or a night owl?|朝型？それとも夜型？
+How do you spend your weekends?|週末はどう過ごしてる？
+What has been on your mind lately?|最近よく考えていることは？`],
+["Food & Lifestyle","食事・生活習慣",`
+What’s your favorite food and why?|好きな食べ物は？その理由は？
+What’s your go-to meal when you’re busy?|忙しいときの定番メニューは？
+How often do you cook for yourself?|どのくらいの頻度で自炊する？
+What’s the best restaurant you’ve ever been to?|今まで行った中で最高のレストランは？
+What Japanese food would you recommend to someone from abroad?|海外の人に勧めたい日本食は？
+What food could you eat every day without getting tired of it?|毎日食べても飽きない食べ物は？
+How do you maintain a healthy lifestyle?|健康的な生活をどう保ってる？
+What’s one habit you’d like to develop?|身につけたい習慣をひとつ挙げるなら？
+How do you usually relieve stress?|普段どうやってストレスを発散してる？
+What would your ideal lifestyle look like?|理想のライフスタイルはどんなもの？`],
+["Hobbies & Entertainment","趣味・娯楽",`
+What do you enjoy doing outside of work?|仕事以外で楽しんでいることは？
+What kind of music do you listen to?|どんな音楽を聴く？
+Have you watched any interesting movies recently?|最近おもしろい映画を観た？
+What book has influenced you the most?|いちばん影響を受けた本は？
+Who’s your favorite YouTuber or content creator?|好きなYouTuberやクリエイターは？
+What hobby would you like to pick up?|始めてみたい趣味は？
+What could you talk about for hours without getting bored?|飽きずに何時間でも話せることは？
+How would you spend a completely free weekend?|完全に自由な週末があったらどう過ごす？
+What is something you’re surprisingly good at?|意外と得意なことは？
+If you could master any skill overnight, what would it be?|一晩でどんなスキルでも身につけられるなら、何にする？`],
+["Travel & Culture","旅行・文化",`
+What’s the most interesting place you’ve ever visited?|今まで訪れた中でいちばん面白かった場所は？
+Which country would you like to visit next?|次に行ってみたい国は？
+Have you ever experienced culture shock?|カルチャーショックを受けたことはある？
+What do you find interesting about American culture?|アメリカ文化の面白いところは？
+What do you miss most about Japan when you’re abroad?|海外にいるとき、日本の何がいちばん恋しい？
+What do foreigners often misunderstand about Japan?|外国人が日本についてよく誤解していることは？
+What are the biggest cultural differences between Japan and the United States?|日本とアメリカのいちばん大きな文化の違いは？
+Would you rather live in Tokyo or San Francisco? Why?|東京とサンフランシスコ、住むならどっち？なぜ？
+How would you introduce Tokyo to someone visiting for the first time?|初めて東京に来る人に、東京をどう紹介する？
+What aspects of Japanese culture would you like to introduce to the world?|日本文化のどんな面を世界に紹介したい？`],
+["Childhood & Education","幼少期・教育",`
+What were you like as a child?|子どもの頃はどんな子だった？
+What did you want to become when you were younger?|小さい頃は何になりたかった？
+What was your favorite subject in school?|学校で好きだった科目は？
+Were you always interested in science and technology?|昔から科学や技術に興味があった？
+What is your most memorable childhood experience?|子どもの頃でいちばん印象に残っている経験は？
+Who had the greatest influence on you growing up?|成長する中でいちばん影響を受けた人は？
+When did you first become interested in engineering?|エンジニアリングに初めて興味を持ったのはいつ？
+What was the most valuable thing you learned at school?|学校で学んだいちばん価値のあることは？
+What do you think is missing from the Japanese education system?|日本の教育制度に足りないものは何だと思う？
+If you could go back to high school, what would you do differently?|高校時代に戻れるなら、何を変える？`],
+["Personality & Self-Awareness","性格・自己分析",`
+How would you describe yourself in three words?|自分を3語で表すと？
+How would your closest friends describe you?|親しい友達はあなたをどう表現すると思う？
+What are your greatest strengths?|あなたの最大の強みは？
+What’s your biggest weakness?|いちばんの弱点は？
+What motivates you more than money?|お金以上にあなたを動かすものは？
+What kind of people do you enjoy working with?|どんな人と働くのが楽しい？
+How do you react when someone disagrees with you?|誰かに反対されたとき、どう反応する？
+How do you handle uncertainty?|不確実な状況にどう対処する？
+What makes you feel confident?|どんなときに自信を感じる？
+What is something people often misunderstand about you?|人からよく誤解されることは？`],
+["Friendship & Communication","人間関係",`
+What qualities do you value most in a friend?|友達にいちばん求める資質は？
+How do you build trust with someone?|どうやって人と信頼関係を築く？
+How do you deal with difficult people?|扱いにくい人とどう接する？
+What makes someone a good communicator?|コミュニケーションが上手な人の条件は？
+How do you resolve disagreements?|意見の対立をどう解決する？
+Do you find it easy to ask for help?|人に助けを求めるのは得意？
+How do you maintain friendships when you’re busy?|忙しいとき、友人関係をどう保ってる？
+When was the last time someone changed your perspective?|最後に誰かに考え方を変えられたのはいつ？
+What’s the best piece of advice you’ve ever received?|今までにもらった最高のアドバイスは？
+What kind of people would you like to surround yourself with?|どんな人たちに囲まれていたい？`],
+["Goals & Life Philosophy","目標・人生観",`
+What does success mean to you?|あなたにとって成功とは？
+What are you most afraid of failing at?|いちばん失敗したくないことは？
+What would you do if money were not an issue?|お金の心配がなかったら何をする？
+What are you willing to sacrifice for your ambitions?|目標のために何を犠牲にできる？
+Do you believe luck or hard work matters more?|運と努力、どっちが大事だと思う？
+What kind of legacy do you want to leave behind?|後世にどんなものを残したい？
+What is a belief you’ve changed over time?|時間とともに変わった考えは？
+Where do you see yourself in ten years?|10年後、自分はどうなっていると思う？
+What would your 80-year-old self tell you today?|80歳の自分は今の自分に何と言うと思う？
+What is your personal definition of freedom?|あなたにとっての「自由」の定義は？`],
+["Career & Entrepreneurship","キャリア・起業",`
+How did you get into entrepreneurship?|どうやって起業の道に入った？
+When did you realize you wanted to build a company?|会社をつくりたいと気づいたのはいつ？
+Why did you choose entrepreneurship over a traditional career?|なぜ一般的なキャリアではなく起業を選んだ？
+Who is your favorite entrepreneur and why?|好きな起業家は誰？その理由は？
+What is the biggest risk you’ve ever taken?|今まででいちばん大きなリスクは？
+What has been your biggest professional failure?|仕事でのいちばん大きな失敗は？
+What did you learn from that experience?|その経験から何を学んだ？
+What is the hardest part of being an entrepreneur?|起業家であることのいちばん大変な部分は？
+What skills do you think every founder should have?|すべての創業者が持つべきスキルは何だと思う？
+What advice would you give to someone starting their first company?|初めて会社を立ち上げる人にどんなアドバイスをする？`],
+["Zero Industries","会社・ビジョン",`
+Could you introduce Zero Industries in 30 seconds?|Zero Industriesを30秒で紹介してもらえる？
+What inspired you to start Zero Industries?|Zero Industriesを始めたきっかけは？
+How did you meet your team members?|チームメンバーとはどうやって出会った？
+What problem are you trying to solve?|どんな課題を解決しようとしている？
+Why is this problem worth solving?|なぜその課題は解決する価値がある？
+What makes Zero Industries different from other space technology companies?|他の宇宙技術企業とZero Industriesの違いは？
+What is your role within the company?|会社でのあなたの役割は？
+What does a typical working day look like for your team?|チームの普段の一日はどんな感じ？
+What has been your biggest achievement so far?|これまでの最大の成果は？
+What is your ultimate vision for Zero Industries?|Zero Industriesの最終的なビジョンは？
+What are your priorities for the next six months?|今後6か月の優先事項は？
+What has surprised you most about building this company?|この会社をつくる中でいちばん驚いたことは？
+What is the biggest misconception people have about your company?|あなたの会社について、人々が抱くいちばんの誤解は？
+How would you describe your company culture?|会社のカルチャーをどう表現する？
+Where would you like Zero Industries to be in 2035?|2035年、Zero Industriesはどうなっていてほしい？`],
+["Space Technology & Engineering","宇宙工学・技術",`
+Why are you interested in space technology?|なぜ宇宙技術に興味がある？
+Why is energy infrastructure important in space?|宇宙でエネルギーインフラが重要なのはなぜ？
+How does your technology actually work?|あなたたちの技術は実際どう機能する？
+Could you explain wireless power transmission in simple terms?|ワイヤレス給電を簡単に説明してもらえる？
+What are the limitations of existing space power systems?|既存の宇宙電力システムの限界は？
+What is your biggest engineering challenge?|最大の技術的な課題は？
+How do you measure the efficiency of your technology?|技術の効率をどう測定している？
+How do you test your technology on Earth?|地上でどうやって技術をテストしている？
+How would your system perform under extreme conditions?|極限環境でシステムはどう機能する？
+What technical assumptions are you currently testing?|今検証している技術的な仮説は？
+How scalable is your technology?|技術はどこまでスケールできる？
+What are the biggest barriers to commercialization?|商業化への最大の障壁は？
+How do you balance reliability, cost, and performance?|信頼性・コスト・性能のバランスをどう取る？
+What technological breakthroughs would accelerate your progress?|どんな技術的ブレイクスルーがあれば開発が加速する？
+How would you explain your technology to a five-year-old?|5歳の子に技術をどう説明する？`],
+["Product Development","プロダクト開発",`
+How did you develop your first prototype?|最初のプロトタイプはどうやって開発した？
+What was the biggest lesson from your initial prototype?|最初のプロトタイプから得た最大の教訓は？
+How do you decide which features to prioritize?|どの機能を優先するかどう決める？
+How do you collect customer feedback?|顧客のフィードバックをどう集めている？
+How do you validate your technical assumptions?|技術的な仮説をどう検証している？
+What does your product development process look like?|プロダクト開発のプロセスはどんな感じ？
+How do you balance speed and quality?|スピードと品質のバランスをどう取る？
+How do you decide when a product is ready for the market?|製品を市場に出せるかどうか、どう判断する？
+What tools does your engineering team use?|エンジニアチームはどんなツールを使っている？
+What would you build differently if you started from scratch?|ゼロからやり直すなら、何を違う形でつくる？`],
+["Business Strategy","事業戦略",`
+Who are your target customers?|ターゲット顧客は誰？
+What is your current business model?|現在のビジネスモデルは？
+How do you plan to generate revenue?|どうやって収益を上げる計画？
+How do you determine your pricing strategy?|価格戦略をどう決めている？
+Who are your main competitors?|主な競合は？
+What is your competitive advantage?|あなたたちの競争優位性は？
+What prevents competitors from copying your technology?|競合に技術を真似されない理由は？
+How large is your potential market?|潜在市場の規模はどれくらい？
+What is your go-to-market strategy?|市場参入戦略は？
+How do you plan to acquire your first customers?|最初の顧客をどう獲得する計画？
+What strategic partnerships would be most valuable?|どんな戦略的パートナーシップがいちばん価値がある？
+What is the biggest commercial risk facing your company?|会社が直面している最大の事業リスクは？
+How do you plan to expand internationally?|海外展開をどう進める計画？
+What would make you change your business model?|どんなことがあればビジネスモデルを変える？
+How will you measure the success of your business?|事業の成功をどう測る？`],
+["Fundraising & Venture Capital","資金調達・投資家面談",`
+Why should investors invest in your company?|なぜ投資家はあなたの会社に投資すべき？
+Why is now the right time to build this company?|なぜ今がこの会社をつくるべきタイミングなの？
+Why is your team uniquely qualified to solve this problem?|なぜあなたたちのチームがこの課題の解決に最適なの？
+How much capital do you need to achieve your next milestone?|次のマイルストーン達成にどれくらいの資金が必要？
+How do you plan to allocate the capital you’ve raised?|調達した資金をどう配分する計画？
+What milestones will you achieve before your next funding round?|次の資金調達ラウンドまでに何を達成する？
+What metrics do your investors care about most?|投資家がいちばん重視する指標は？
+What is your projected timeline to profitability?|黒字化までの見通しは？
+What is your company’s biggest financial risk?|会社の最大の財務リスクは？
+How would you respond to an investor who doubts your technology?|技術を疑う投資家にどう答える？
+What is your most important assumption right now?|今いちばん重要な仮説は？
+What evidence supports that assumption?|その仮説を裏付ける根拠は？
+What happens if your development timeline is delayed by two years?|開発スケジュールが2年遅れたらどうなる？
+What could prevent your company from succeeding?|会社の成功を妨げうるものは？
+What kind of investors would you prefer to work with?|どんな投資家と組みたい？`],
+["Leadership & Team Management","リーダーシップ・組織運営",`
+What is your leadership style?|あなたのリーダーシップスタイルは？
+What makes someone a great leader?|優れたリーダーの条件は？
+How do you motivate your team?|チームのやる気をどう引き出す？
+How do you delegate responsibilities?|仕事や責任をどう任せている？
+How do you make difficult decisions?|難しい決断をどう下す？
+What do you do when your team disagrees with you?|チームに反対されたときどうする？
+How do you manage conflict between team members?|メンバー間の対立をどう収める？
+How do you maintain morale during difficult periods?|苦しい時期にチームの士気をどう保つ？
+What qualities do you look for when hiring someone?|採用のときにどんな資質を重視する？
+Would you rather hire someone with exceptional talent or exceptional attitude?|ずば抜けた才能の人とずば抜けた姿勢の人、どちらを採用する？
+How do you balance transparency and confidentiality?|透明性と機密性のバランスをどう取る？
+How do you give constructive feedback?|建設的なフィードバックをどう伝える？
+How do you respond to criticism?|批判にどう向き合う？
+What responsibilities should a founder never delegate?|創業者が絶対に人に任せるべきでない責任は？
+What kind of company culture would you refuse to tolerate?|絶対に許さない企業文化は？`],
+["AI & Emerging Technology","AI・先端技術",`
+How do you currently use AI in your daily work?|普段の仕事でAIをどう使っている？
+What AI tools do you find most useful?|いちばん便利だと思うAIツールは？
+How could AI accelerate engineering and scientific research?|AIはエンジニアリングや科学研究をどう加速できる？
+Do you think AI is overhyped or underestimated?|AIは過大評価されている？それとも過小評価されている？
+What jobs do you think AI will fundamentally change?|AIが根本から変える仕事は何だと思う？
+What are the limitations of current AI systems?|現在のAIシステムの限界は？
+Should AI companies be more heavily regulated?|AI企業はもっと規制されるべき？
+How could AI contribute to space exploration?|AIは宇宙探査にどう貢献できる？
+What technology besides AI are you most excited about?|AI以外でいちばんワクワクしている技術は？
+What emerging technology could fundamentally change your industry?|業界を根本から変えうる新興技術は？`],
+["Networking & Business Communication","ビジネス交流",`
+What brings you to this event?|今日はどうしてこのイベントに？
+What are you currently working on?|今は何に取り組んでいる？
+How did you hear about our company?|私たちの会社をどこで知った？
+What industries are you most interested in?|いちばん興味のある業界は？
+What kind of partnerships are you looking for?|どんなパートナーシップを探している？
+Is there anyone here you’d recommend I speak with?|ここで話しておくべき人はいる？
+How do you usually approach potential investors?|投資家候補には普段どうアプローチする？
+How would you introduce yourself to Elon Musk?|イーロン・マスクにどう自己紹介する？
+How would you start a conversation with a stranger at a conference?|カンファレンスで知らない人にどう話しかける？
+How would you politely end a conversation at a networking event?|交流会で会話を丁寧に切り上げるには？`],
+["Negotiation & Difficult Situations","交渉・問題解決",`
+How would you negotiate with a supplier who raises their prices?|値上げしてきたサプライヤーとどう交渉する？
+How would you respond if an investor offered unfavorable terms?|投資家に不利な条件を提示されたらどう対応する？
+What would you do if a major customer suddenly canceled their contract?|大口顧客が突然契約を解除したらどうする？
+How would you handle a disagreement with your co-founder?|共同創業者と意見が対立したらどう対処する？
+What would you do if your company had only three months of runway left?|資金があと3か月分しか残っていなかったらどうする？
+How would you communicate a major technical failure to investors?|大きな技術的失敗を投資家にどう伝える？
+How would you respond if a competitor launched a better product?|競合がより良い製品を出したらどう対応する？
+How would you persuade someone who initially rejected your proposal?|最初に提案を断った人をどう説得する？
+How would you handle an employee who consistently underperforms?|成果が出ない状態が続く社員にどう対処する？
+When should a founder give up on an idea?|創業者はどんなときにアイデアを諦めるべき？`],
+["Critical Thinking & Debate","ディベート・論理的思考",`
+Is a university degree necessary to become a successful entrepreneur?|起業家として成功するのに大学の学位は必要？
+Is Silicon Valley still the best place to build a startup?|シリコンバレーは今でもスタートアップに最適な場所？
+Why does Japan produce fewer globally successful startups than the United States?|なぜ日本はアメリカより世界で成功するスタートアップが少ない？
+Should governments or private companies lead space exploration?|宇宙探査を主導すべきは政府？それとも民間企業？
+Is space exploration worth the enormous financial investment?|宇宙探査は莫大な投資に見合う？
+Should humanity prioritize solving problems on Earth before colonizing other planets?|他の惑星への移住より先に、地球の問題解決を優先すべき？
+Is competition more important than collaboration in technological innovation?|技術革新では、協力より競争のほうが重要？
+Can capitalism effectively solve environmental problems?|資本主義は環境問題を効果的に解決できる？
+Is failure necessary for innovation?|イノベーションに失敗は必要？
+Should entrepreneurs prioritize social impact or profitability?|起業家は社会的インパクトと収益性、どちらを優先すべき？
+Does technology always improve people’s lives?|テクノロジーは常に人々の生活を良くする？
+Is intelligence more important than creativity?|知性は創造性より重要？
+What is something you believe that most people disagree with?|多くの人は反対するけど、あなたが信じていることは？
+What is an unpopular opinion you would defend?|あなたが擁護する少数派の意見は？
+What is one assumption about modern society that you think is fundamentally wrong?|現代社会の前提で、根本的に間違っていると思うものは？`],
+["Hypothetical Scenarios","仮定・即興回答",`
+If you had unlimited capital, what would you build?|資金が無限にあったら何をつくる？
+If you could have dinner with any historical figure, who would it be?|歴史上の人物と夕食を共にできるなら誰と？
+If you could solve one global problem, what would it be?|世界の問題をひとつ解決できるなら何を選ぶ？
+If you could live on Mars, would you?|火星に住めるとしたら住む？
+If you had to start another company tomorrow, what industry would you choose?|明日別の会社を始めるなら、どの業界を選ぶ？
+If you lost everything you had built, how would you start again?|築いたものをすべて失ったら、どう再出発する？
+If you could change one law in Japan, what would it be?|日本の法律をひとつ変えられるなら何を変える？
+If you became the CEO of SpaceX tomorrow, what would you change?|明日SpaceXのCEOになったら何を変える？
+If you had five minutes to speak to the entire world, what would you say?|全世界に向けて5分間話せるなら何を言う？
+If you knew you couldn’t fail, what would you attempt?|絶対に失敗しないとわかっていたら、何に挑戦する？`],
+["Future of Humanity","人類・未来",`
+What do you think civilization will look like in 2050?|2050年の文明はどうなっていると思う？
+Do you believe humans will eventually become a multiplanetary species?|人類はいずれ複数の惑星に住む種になると思う？
+What is the greatest challenge humanity currently faces?|人類が今直面している最大の課題は？
+What role should Japan play in the future of space exploration?|これからの宇宙探査で日本はどんな役割を果たすべき？
+How will access to abundant energy change civilization?|豊富なエネルギーが手に入ると、文明はどう変わる？
+What would happen if energy became nearly free?|エネルギーがほぼ無料になったらどうなる？
+What scientific discovery would you most like to witness?|いちばん立ち会いたい科学的発見は？
+What responsibilities do technology founders have toward future generations?|テック企業の創業者は未来の世代に対してどんな責任を負う？
+What kind of future do you want to help create?|どんな未来をつくる手助けがしたい？
+How would you like humanity to remember your generation?|自分たちの世代を人類にどう記憶されたい？`],
+["Follow-Up Questions","深掘り質問",`
+Why do you think that?|なぜそう思う？
+What makes you say that?|何がそう思わせるの？
+Could you elaborate on that?|もう少し詳しく説明できる？
+Could you be more specific?|もっと具体的に説明できる？
+Can you give me an example?|具体例を挙げられる？
+What do you mean by that?|それはどういう意味？
+How did you come to that conclusion?|どうやってその結論に至った？
+What happened next?|その後どうなった？
+How did that make you feel?|そのときどう感じた？
+What did you learn from that?|そこから何を学んだ？
+What would you do differently?|次は何を変える？
+What’s the reasoning behind that?|その考えの根拠は？
+What evidence supports your argument?|その主張を裏付ける根拠は？
+What’s the biggest disadvantage?|最大のデメリットは？
+What’s the alternative?|他の選択肢は？
+What if you’re wrong?|もし間違っていたら？
+How would you prove that?|どうやって証明する？
+How would you convince me?|僕をどう説得する？
+What would someone who disagrees with you say?|反対する人は何と言うと思う？
+Could you summarize your answer in one sentence?|回答を一文にまとめられる？`]
+];
+
+const ALL=[];
+S.forEach((s,si)=>s[2].trim().split('\n').forEach((l,k)=>{const p=l.split('|');ALL.push({id:si+'-'+k,s:si,n:ALL.length+1,en:p[0].trim(),ja:(p[1]||'').trim()})}));
+const LAST=S.length-1;
+const FU=ALL.filter(c=>c.s===LAST);
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const pad=n=>String(n).padStart(2,'0');
+const card=$('card'),inner=card.querySelector('.inner'),sel=$('cat');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY='convcards-v1';
+const st={cat:'all',shuf:false,only:false,dir:'en',cur:null,stars:[]};
+try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');if(v&&typeof v==='object')Object.assign(st,v)}catch(e){}
+const stars=new Set(Array.isArray(st.stars)?st.stars:[]);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({cat:st.cat,shuf:st.shuf,only:st.only,dir:st.dir,cur:st.cur,stars:[...stars]}))}catch(e){}};
+let list=[],pos=0,flipped=false;
+
+sel.innerHTML='<option value="all">All categories ('+ALL.length+')</option>'+S.map((s,i)=>'<option value="'+i+'">'+pad(i+1)+' '+esc(s[0])+' — '+esc(s[1])+' ('+ALL.filter(c=>c.s===i).length+')</option>').join('');
+if(st.cat!=='all'&&!S[st.cat])st.cat='all';
+sel.value=String(st.cat);
+
+function pressed(){$('shuf').setAttribute('aria-pressed',st.shuf);$('only').setAttribute('aria-pressed',st.only);$('dir').setAttribute('aria-pressed',st.dir==='ja')}
+
+function setFlip(v,anim){
+  flipped=v;
+  if(!anim){inner.style.transition='none';card.classList.toggle('flipped',v);void inner.offsetWidth;inner.style.transition=''}
+  else card.classList.toggle('flipped',v);
+  card.setAttribute('aria-label',v?'Show question':'Show answer');
+}
+
+function build(keep){
+  const l=ALL.filter(c=>(st.cat==='all'||c.s===Number(st.cat))&&(!st.only||stars.has(c.id)));
+  if(st.shuf){for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}}
+  list=l;
+  const i=keep?l.findIndex(c=>c.id===keep):-1;
+  pos=i<0?0:i;
+  render(0);
+}
+
+function render(d){
+  const c=list[pos],has=!!c;
+  card.hidden=!has;$('empty').hidden=has;
+  ['prev','next','star','say'].forEach(id=>{$(id).disabled=!has});
+  $('count').textContent=has?(pos+1)+' / '+list.length:'0 / 0';
+  const pct=has?((pos+1)/list.length*100):0;
+  $('pbar').style.width=pct+'%';$('rk').style.left=pct+'%';
+  if(!has){save();return}
+  st.cur=c.id;
+  setFlip(false,false);
+  const ja=st.dir==='ja',sec=S[c.s];
+  const label=pad(c.s+1)+' '+sec[0]+' — '+sec[1];
+  $('num').textContent=String(c.n).padStart(3,'0');
+  $('fcat').textContent=label;$('bcat').textContent=label;
+  const fq=$('fq');fq.textContent=ja?c.ja:c.en;fq.lang=ja?'ja':'en';fq.className='q'+(ja?' jp':'');
+  const sm=$('bsm');sm.textContent=ja?c.ja:c.en;sm.lang=ja?'ja':'en';
+  const a=$('ba');a.textContent=ja?c.en:c.ja;a.lang=ja?'en':'ja';a.className='a'+(ja?'':' jp');
+  const isFU=c.s===LAST;$('fu').hidden=isFU;
+  if(!isFU){const f=FU[(c.n*7)%FU.length];$('fuen').textContent=f.en;$('fuja').textContent=f.ja}
+  $('star').setAttribute('aria-pressed',stars.has(c.id));
+  if(d&&!reduce&&card.animate)card.animate([{transform:'translateX('+(d*48)+'px)',opacity:0},{transform:'none',opacity:1}],{duration:240,easing:'cubic-bezier(.2,.7,.2,1)'});
+  save();
+}
+
+function go(d){if(!list.length)return;pos=(pos+d+list.length)%list.length;render(d)}
+
+function toggleStar(){
+  const c=list[pos];if(!c)return;
+  if(stars.has(c.id))stars.delete(c.id);else stars.add(c.id);
+  $('star').setAttribute('aria-pressed',stars.has(c.id));
+  if(st.only&&!stars.has(c.id)){const nx=list[pos+1]||list[pos-1];build(nx?nx.id:null)}else save();
+}
+
+function speak(){
+  const c=list[pos];if(!c)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(c.en);u.lang='en-US';u.rate=.95;speechSynthesis.speak(u)}catch(e){}
+}
+
+let sx=null,dx=0,moved=false;
+card.addEventListener('pointerdown',e=>{if(e.button>0)return;sx=e.clientX;dx=0;moved=false;card.style.transition='none'});
+card.addEventListener('pointermove',e=>{
+  if(sx===null)return;dx=e.clientX-sx;
+  if(Math.abs(dx)>8){if(!moved){moved=true;try{card.setPointerCapture(e.pointerId)}catch(_){}}card.style.transform='translateX('+dx+'px) rotate('+(dx/30)+'deg)'}
+});
+const end=e=>{
+  if(sx===null)return;sx=null;card.style.transition='';card.style.transform='';
+  if(!moved){if(e.type==='pointerup')setFlip(!flipped,true)}
+  else if(dx<-60)go(1);else if(dx>60)go(-1);
+};
+card.addEventListener('pointerup',end);card.addEventListener('pointercancel',end);
+card.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();setFlip(!flipped,true)}});
+
+document.addEventListener('keydown',e=>{
+  const t=e.target.tagName;if(t==='SELECT'||t==='INPUT'||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='ArrowRight'){e.preventDefault();go(1)}
+  else if(e.key==='ArrowLeft'){e.preventDefault();go(-1)}
+  else if((e.key===' '&&t!=='BUTTON')||e.key==='ArrowUp'||e.key==='ArrowDown'){if(list.length){e.preventDefault();setFlip(!flipped,true)}}
+  else if(e.key==='s'||e.key==='S')toggleStar();
+});
+
+$('prev').addEventListener('click',()=>go(-1));
+$('next').addEventListener('click',()=>go(1));
+$('star').addEventListener('click',toggleStar);
+$('say').addEventListener('click',speak);
+if(!('speechSynthesis' in window))$('say').hidden=true;
+sel.addEventListener('change',()=>{st.cat=sel.value;build()});
+$('shuf').addEventListener('click',()=>{st.shuf=!st.shuf;pressed();build(st.cur)});
+$('only').addEventListener('click',()=>{st.only=!st.only;pressed();build(st.cur)});
+$('dir').addEventListener('click',()=>{st.dir=st.dir==='ja'?'en':'ja';pressed();render(0)});
+
+const sky=$('sky');let skyW=0;
+function drawSky(){
+  const W=innerWidth,H=Math.max(innerHeight,screen.height||0);
+  if(W===skyW)return;skyW=W;
+  const dpr=Math.min(devicePixelRatio||1,2);sky.width=W*dpr;sky.height=H*dpr;
+  const g=sky.getContext('2d');if(!g)return;g.setTransform(dpr,0,0,dpr,0,0);
+  let seed=20261208;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const n=Math.min(460,Math.round(W*H/2400));
+  for(let i=0;i<n;i++){
+    const x=rnd()*W,y=rnd()*H,big=rnd()>.95,r=big?rnd()*.6+.9:rnd()*.7+.3,a=rnd()*.6+.3;
+    g.fillStyle=rnd()<.18?'rgba(175,205,255,'+a+')':'rgba(255,255,255,'+a+')';
+    g.beginPath();g.arc(x,y,r,0,7);g.fill();
+  }
+}
+let skyRaf=0;addEventListener('resize',()=>{cancelAnimationFrame(skyRaf);skyRaf=requestAnimationFrame(drawSky)});
+drawSky();
+
+pressed();
+build(st.cur);
+}
+</script>
+</body>
+</html>
